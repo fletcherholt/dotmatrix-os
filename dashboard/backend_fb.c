@@ -16,6 +16,7 @@ static int fb_w, fb_h, fb_bpp, fb_line;
 static struct fb_var_screeninfo vinfo;
 static struct termios old_term;
 static int term_saved = 0;
+static char my_tty[32] = "tty1";
 
 static unsigned long pack(Color c) {
     unsigned long r = (unsigned long)c.r >> (8 - vinfo.red.length);
@@ -38,6 +39,12 @@ int be_init(int *w, int *h) {
     *w = fb_w; *h = fb_h;
 
     if (isatty(0)) {
+        const char *tn = ttyname(0);
+        if (tn) {
+            const char *base = strrchr(tn, '/');
+            base = base ? base + 1 : tn;
+            snprintf(my_tty, sizeof my_tty, "%s", base);
+        }
         struct termios t;
         tcgetattr(0, &old_term); term_saved = 1;
         t = old_term;
@@ -51,6 +58,17 @@ int be_init(int *w, int *h) {
     const char *hide = "\033[?25l";
     if (write(1, hide, 6) < 0) { /* ignore */ }
     return 0;
+}
+
+int be_active(void) {
+    int fd = open("/sys/class/tty/tty0/active", O_RDONLY);
+    if (fd < 0) return 1;
+    char buf[32] = {0};
+    int n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (n <= 0) return 1;
+    for (char *p = buf; *p; p++) if (*p == '\n') { *p = 0; break; }
+    return strcmp(buf, my_tty) == 0;
 }
 
 void be_clear(Color c) {

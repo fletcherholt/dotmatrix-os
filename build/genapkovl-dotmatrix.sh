@@ -61,13 +61,10 @@ alpine-conf
 e2fsprogs
 e2fsprogs-extra
 dosfstools
+sfdisk
 gptfdisk
 parted
 syslinux
-grub
-grub-bios
-grub-efi
-efibootmgr
 mkinitfs
 chrony
 EOF
@@ -80,6 +77,7 @@ makefile root:root 0644 "$tmp"/etc/inittab <<EOF
 tty1::respawn:/sbin/agetty --autologin root --noclear 38400 tty1 linux
 tty2::respawn:/sbin/getty 38400 tty2
 tty3::respawn:/sbin/getty 38400 tty3
+ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100
 
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/sbin/openrc shutdown
@@ -96,6 +94,15 @@ makefile root:root 0755 "$tmp"/usr/local/bin/dm-launch <<'EOF'
 #!/bin/sh
 export HOME=/root
 dmesg -n 1 2>/dev/null
+if grep -qw dminstall /proc/cmdline 2>/dev/null; then
+	d=$(sed -n 's/.*dminstall=\([^ ]*\).*/\1/p' /proc/cmdline)
+	if [ -n "$d" ]; then
+		echo "DotMatrix: auto-installing to /dev/$d ..." > /dev/console
+		DM_TARGET="$d" DM_YES=1 /usr/local/bin/dm-install > /dev/console 2>&1
+		poweroff
+		exit 0
+	fi
+fi
 setterm -blank 0 -powersave off 2>/dev/null </dev/tty1 >/dev/tty1
 for i in $(seq 1 100); do
 	[ -e /dev/fb0 ] && break
@@ -132,27 +139,38 @@ EOF
 
 makefile root:root 0755 "$tmp"/usr/local/bin/dm-install <<'EOF'
 #!/bin/sh
+[ -n "$DM_TRACE" ] && set -x
 echo "=== DOTMATRIX DISK INSTALLER ==="
 echo "This OVERWRITES the chosen disk and installs DotMatrix permanently."
 echo
-echo "Detected disks:"
-for d in /sys/block/*; do
-	n=$(basename "$d")
-	case "$n" in loop*|ram*|sr*|fd*) continue ;; esac
-	sz=$(awk '{printf "%.1fG", $1*512/1073741824}' "$d/size" 2>/dev/null)
-	model=$(cat "$d/device/model" 2>/dev/null | tr -s ' ')
-	echo "  /dev/$n  $sz  $model"
-done
-echo
-printf "Target disk to ERASE (e.g. sda): "
-read disk
+disk="$1"
+[ -z "$disk" ] && disk="$DM_TARGET"
+if [ -z "$disk" ]; then
+	echo "Detected disks:"
+	for d in /sys/block/*; do
+		n=$(basename "$d")
+		case "$n" in loop*|ram*|sr*|fd*) continue ;; esac
+		sz=$(awk '{printf "%.1fG", $1*512/1073741824}' "$d/size" 2>/dev/null)
+		model=$(cat "$d/device/model" 2>/dev/null | tr -s ' ')
+		echo "  /dev/$n  $sz  $model"
+	done
+	echo
+	printf "Target disk to ERASE (e.g. sda): "
+	read disk
+fi
 [ -b "/dev/$disk" ] || { echo "No such disk: /dev/$disk"; exit 1; }
-printf "Type ERASE to wipe /dev/%s and install DotMatrix: " "$disk"
-read confirm
-[ "$confirm" = "ERASE" ] || { echo "Aborted."; exit 1; }
-lbu include /usr/local/bin /etc/dotmatrix /root/.profile 2>/dev/null
+if [ "$DM_YES" != "1" ]; then
+	printf "Type ERASE to wipe /dev/%s and install DotMatrix: " "$disk"
+	read confirm
+	[ "$confirm" = "ERASE" ] || { echo "Aborted."; exit 1; }
+fi
+lbu include /usr/local/bin /etc/dotmatrix /root/.profile \
+	/etc/init.d/dm-agent /etc/init.d/dm-discover 2>/dev/null
 export ERASE_DISKS="/dev/$disk"
+[ -d /sys/firmware/efi ] || export BOOTLOADER=syslinux
 setup-disk -m sys "/dev/$disk"
+rc=$?
+[ "$rc" = 0 ] || { echo "Install FAILED rc=$rc"; exit 1; }
 echo
 echo "Install complete. Remove the USB stick and reboot."
 EOF

@@ -26,6 +26,7 @@ profile_dotmatrix() {
 		alpine-conf
 		e2fsprogs-extra
 		dosfstools
+		sfdisk
 		gptfdisk
 		parted
 		syslinux

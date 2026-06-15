@@ -386,6 +386,11 @@ int main(int argc, char **argv) {
     fetch_stats(&cfg, &st);
 
     while (running) {
+        if (!be_active()) {
+            struct timespec ts = { .tv_sec = 0, .tv_nsec = 150000000 };
+            nanosleep(&ts, NULL);
+            continue;
+        }
         double cw = (double)W / cfg.grid_cols, ch = (double)H / cfg.grid_rows;
         DMEvent e;
         while (be_poll(&e)) {

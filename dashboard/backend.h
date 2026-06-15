@@ -32,6 +32,7 @@ typedef struct {
 } DMEvent;
 
 int  be_init(int *w, int *h);
+int  be_active(void);
 void be_clear(Color c);
 void be_span(int x1, int x2, int y, Color c);
 void be_rect(int x, int y, int w, int h, Color c);

@@ -21,6 +21,8 @@ int be_init(int *w, int *h) {
     return 0;
 }
 
+int be_active(void) { return 1; }
+
 void be_clear(Color c) {
     SDL_SetRenderDrawColor(R, c.r, c.g, c.b, 255);
     SDL_RenderClear(R);
