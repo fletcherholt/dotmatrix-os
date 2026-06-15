@@ -1,0 +1,13 @@
+build/out/
+build/staging/
+build/ref/
+build/aports/
+build/cache/
+build/keys/
+agent-x/dist/
+agent-x/go.sum
+dashboard/dashboard
+dashboard/dashboard-fb
+agent/agent
+*.o
+*.apkovl.tar.gz
